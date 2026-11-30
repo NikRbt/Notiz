@@ -80,7 +80,10 @@ def login_required(admin=False):
 
 @app.route("/")
 def index():
-    return send_from_directory(os.path.join(BASE, "static"), "index.html")
+    for d in (os.path.join(BASE, "static"), BASE):
+        if os.path.exists(os.path.join(d, "index.html")):
+            return send_from_directory(d, "index.html")
+    return "index.html nicht gefunden. Erwartet: static/index.html neben app.py (im GitHub-Repo prüfen).", 500
 
 
 @app.get("/api/me")
