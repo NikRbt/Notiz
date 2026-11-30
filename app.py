@@ -1,301 +1,276 @@
-from __future__ import annotations
+import os, sqlite3, time, uuid
+from functools import wraps
+from flask import Flask, g, jsonify, request, session, send_from_directory
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 
-import datetime as dt
-import re
-from collections import defaultdict
-from pathlib import Path
-from typing import Any
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get("DATA_DIR", os.path.join(BASE, "data"))
+UP = os.path.join(DATA, "uploads")
+os.makedirs(UP, exist_ok=True)
+DB = os.path.join(DATA, "portal.db")
 
-from flask import Flask, jsonify, render_template
+app = Flask(__name__, static_folder="static", static_url_path="/static")
+app.secret_key = os.environ.get("SECRET_KEY", "bitte-in-render-aendern")
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+CHANNELS = ["allgemein", "projekte", "random"]
 
-app = Flask(__name__)
-
-# Hier den lokalen Ordner mit den Obsidian-Tagesnotizen eintragen.
-OBSIDIAN_PATH = Path(r"C:\work\Obsidian\01 Journal\Nik")
-
-WOCHENTAGE = (
-    "Montag",
-    "Dienstag",
-    "Mittwoch",
-    "Donnerstag",
-    "Freitag",
-    "Samstag",
-    "Sonntag",
-)
-
-EMOJI_RE = re.compile(
-    "["
-    "\U0001f000-\U0001faff"
-    "\u2300-\u23ff"
-    "\u2600-\u27bf"
-    "\ufe0f"
-    "\u200d"
-    "\u20e3"
-    "\U000e0020-\U000e007f"
-    "]"
-    "|[\U0001f1e6-\U0001f1ff]{2}"
-)
+SCHEMA = """
+create table if not exists users(id integer primary key, name text unique, pw text, role text default 'user');
+create table if not exists messages(id integer primary key, channel text, user_id integer, text text, ts integer);
+create table if not exists todos(id integer primary key, title text, assignee integer, done integer default 0, created_by integer, ts integer);
+create table if not exists vacations(id integer primary key, user_id integer, start text, end text, note text);
+create table if not exists files(id integer primary key, kind text, orig text, stored text, user_id integer, ts integer);
+"""
 
 
-def bereinige_inhalt(inhalt: str) -> str:
-    """Entfernt Markdown-Syntax und Obsidian-Metadaten aus einem Notiztext."""
-    inhalt = re.sub(
-        r"\A---[ \t]*\r?\n.*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)",
-        "",
-        inhalt,
-        count=1,
-        flags=re.DOTALL,
-    )
-    inhalt = re.sub(
-        r"^[ \t]*```(?:dataview|dataviewjs)\b[^\r\n]*\r?\n.*?^[ \t]*```[ \t]*$",
-        "",
-        inhalt,
-        flags=re.IGNORECASE | re.MULTILINE | re.DOTALL,
-    )
-    inhalt = re.sub(
-        r"^[ \t]*#{1,6}[ \t]*Tägliche Notizen[ \t]*#*[ \t]*$",
-        "",
-        inhalt,
-        flags=re.IGNORECASE | re.MULTILINE,
-    )
-
-    def bereinige_zeile(zeile: str) -> str:
-        zeile = re.sub(r"^[ \t]{0,3}#{1,6}[ \t]+", "", zeile)
-        zeile = re.sub(r"^[ \t]*>[ \t]?", "", zeile)
-        zeile = re.sub(
-            r"^([ \t]*(?:[-+*][ \t]+)?)\[[ xX]\][ \t]*",
-            r"\1",
-            zeile,
-        )
-        zeile = re.sub(r"\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", zeile)
-        zeile = re.sub(r"\[\[([^\]]+)\]\]", r"\1", zeile)
-        zeile = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", zeile)
-        zeile = re.sub(r"(?<![\w#])#[\w/-]+", "", zeile)
-        zeile = re.sub(r"\^[A-Za-z0-9_-]+(?=\W|$)", "", zeile)
-        zeile = zeile.replace("|", " ")
-        zeile = re.sub(r"\*\*|__|~~|==|`{1,3}|[*_]", "", zeile)
-        zeile = re.sub(r"[ \t]{2,}", " ", zeile)
-        return zeile.strip()
-
-    inhalt = "\n".join(bereinige_zeile(zeile) for zeile in inhalt.splitlines())
-    inhalt = EMOJI_RE.sub("", inhalt)
-    inhalt = re.sub(r"\n(?=- )", "\n\n", inhalt)
-    inhalt = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", inhalt)
-    return inhalt.strip()
+def init():
+    c = sqlite3.connect(DB)
+    c.executescript(SCHEMA)
+    if not c.execute("select 1 from users").fetchone():
+        pw = os.environ.get("ADMIN_PASSWORD", "admin")
+        c.execute("insert into users(name,pw,role) values('admin',?,'admin')", (generate_password_hash(pw),))
+    c.commit()
+    c.close()
 
 
-def _datum_aus_text(text: str) -> dt.date | None:
-    """Liest gängige Datumsangaben aus Dateinamen oder Pfadbestandteilen."""
-    muster = (
-        r"(?<!\d)(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})(?!\d)",
-        r"(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)",
-    )
-    for mustertext in muster:
-        for treffer in re.finditer(mustertext, text):
-            try:
-                return dt.date(*(int(teil) for teil in treffer.groups()))
-            except ValueError:
-                continue
-
-    muster = r"(?<!\d)(\d{1,2})[-_.](\d{1,2})[-_.](\d{4})(?!\d)"
-    for treffer in re.finditer(muster, text):
-        tag, monat, jahr = (int(teil) for teil in treffer.groups())
-        try:
-            return dt.date(jahr, monat, tag)
-        except ValueError:
-            continue
-    return None
+init()
 
 
-def _datum_aus_ordnerstruktur(datei: Path, basis: Path) -> dt.date | None:
-    """Ergänzt ISO-Wochenpfade, wenn der Dateiname nur den Monatstag enthält."""
-    try:
-        teile = datei.relative_to(basis).parts
-    except ValueError:
-        teile = datei.parts
-
-    jahr = None
-    monat = None
-    kw = None
-    for teil in teile[:-1]:
-        if re.fullmatch(r"\d{4}", teil):
-            jahr = int(teil)
-        kw_match = re.fullmatch(r"KW[\s_-]*(\d{1,2})", teil, re.IGNORECASE)
-        if kw_match:
-            kw = int(kw_match.group(1))
-        if re.fullmatch(r"\d{1,2}", teil):
-            nummer = int(teil)
-            if 1 <= nummer <= 12:
-                monat = nummer
-
-    if jahr is None or monat is None or kw is None:
-        return None
-
-    tag_match = re.fullmatch(r"0?(\d{1,2})", datei.stem)
-    if not tag_match:
-        return None
-    tag = int(tag_match.group(1))
-    if not 1 <= tag <= 31:
-        return None
-
-    try:
-        datum = dt.date(jahr, monat, tag)
-    except ValueError:
-        return None
-    iso_jahr, iso_kw, _ = datum.isocalendar()
-    if iso_jahr == jahr and iso_kw == kw:
-        return datum
-    return None
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB)
+        g.db.row_factory = sqlite3.Row
+    return g.db
 
 
-def _datum_der_datei(datei: Path, basis: Path) -> dt.date | None:
-    datum = _datum_aus_text(datei.stem)
-    if datum is None:
-        datum = _datum_aus_text(str(datei.parent))
-    if datum is None:
-        datum = _datum_aus_ordnerstruktur(datei, basis)
-    return datum
+@app.teardown_appcontext
+def close_db(_):
+    d = g.pop("db", None)
+    if d:
+        d.close()
 
 
-def _wochenbereich(jahr: int, kw: int) -> tuple[dt.date, dt.date]:
-    montag = dt.date.fromisocalendar(jahr, kw, 1)
-    return montag, montag + dt.timedelta(days=6)
+def rows(q, a=()):
+    return [dict(r) for r in db().execute(q, a).fetchall()]
 
 
-def _wochen_text(jahr: int, kw: int) -> tuple[str, str]:
-    start, ende = _wochenbereich(jahr, kw)
-    return start.strftime("%d.%m.%Y"), ende.strftime("%d.%m.%Y")
+def run(q, a=()):
+    cur = db().execute(q, a)
+    db().commit()
+    return cur
 
 
-def lese_notizen(basis: Path) -> tuple[dict[tuple[int, int], dict[dt.date, str]], list[str], str | None]:
-    """Liest alle Markdown-Dateien ein und gruppiert ihren bereinigten Text."""
-    if not basis.is_dir():
-        return {}, [], f"Der Obsidian-Ordner wurde nicht gefunden: {basis}"
-
-    gruppiert: dict[tuple[int, int], dict[dt.date, list[str]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
-    fehler: list[str] = []
-    try:
-        dateien = sorted(
-            (datei for datei in basis.rglob("*") if datei.is_file() and datei.suffix.lower() == ".md"),
-            key=lambda datei: str(datei).casefold(),
-        )
-    except OSError as exc:
-        return {}, [], f"Der Notizordner konnte nicht durchsucht werden: {exc}"
-
-    for datei in dateien:
-        datum = _datum_der_datei(datei, basis)
-        if datum is None:
-            continue
-        try:
-            inhalt = bereinige_inhalt(datei.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError) as exc:
-            fehler.append(f"{datei.name}: {exc}")
-            continue
-        if inhalt:
-            iso_jahr, iso_kw, _ = datum.isocalendar()
-            gruppiert[(iso_jahr, iso_kw)][datum].append(inhalt)
-
-    wochen = {
-        schluessel: {
-            datum: "\n\n".join(inhalte)
-            for datum, inhalte in tage.items()
-        }
-        for schluessel, tage in gruppiert.items()
-    }
-    return wochen, fehler, None
+def err(msg, code=400):
+    return jsonify(error=msg), code
 
 
-def wochenliste() -> tuple[list[dict[str, Any]], list[str], str | None]:
-    """Liefert die Wochenübersicht und den Scan-Status für die API."""
-    wochen, fehler, fehlertext = datenbestand()
-    heute = dt.date.today()
-    aktuelle_woche = heute.isocalendar()[:2]
-    ergebnis = []
-
-    for jahr, kw in sorted(wochen, reverse=True):
-        start, ende = _wochenbereich(jahr, kw)
-        ergebnis.append(
-            {
-                "jahr": jahr,
-                "kw": kw,
-                "aktuell": (jahr, kw) == aktuelle_woche,
-                "tage_mit_notizen": len(wochen[(jahr, kw)]),
-                "start": start.isoformat(),
-                "ende": ende.isoformat(),
-            }
-        )
-    return ergebnis, fehler, fehlertext
+def login_required(admin=False):
+    def deco(f):
+        @wraps(f)
+        def wrap(*a, **k):
+            if "uid" not in session:
+                return err("Nicht eingeloggt", 401)
+            if admin and session.get("role") != "admin":
+                return err("Nur für Admins", 403)
+            return f(*a, **k)
+        return wrap
+    return deco
 
 
-_cache_root: Path | None = None
-_cache_daten: tuple[dict[tuple[int, int], dict[dt.date, str]], list[str], str | None] | None = None
-
-
-def datenbestand() -> tuple[dict[tuple[int, int], dict[dt.date, str]], list[str], str | None]:
-    """Liest das Journal beim ersten API-Aufruf ein und nutzt danach den Cache."""
-    global _cache_root, _cache_daten
-    basis = Path(OBSIDIAN_PATH)
-    if _cache_daten is None or _cache_root != basis:
-        _cache_root = basis
-        _cache_daten = lese_notizen(basis)
-    return _cache_daten
-
-
-@app.get("/")
+@app.route("/")
 def index():
-    return render_template("index.html")
+    return send_from_directory(os.path.join(BASE, "static"), "index.html")
 
 
-@app.get("/api/wochen")
-def api_wochen():
-    wochen, fehler, fehlertext = wochenliste()
-    if fehlertext:
-        return jsonify({"wochen": [], "fehler": fehlertext, "warnungen": fehler}), 503
-    if not wochen:
-        meldung = "Keine lesbaren Tagesnotizen mit einem erkennbaren Datum gefunden."
-        if fehler:
-            meldung += f" {len(fehler)} Datei(en) konnten nicht gelesen werden."
-        return jsonify({"wochen": [], "fehler": meldung, "warnungen": fehler}), 404
-    return jsonify({"wochen": wochen, "warnungen": fehler})
+@app.get("/api/me")
+def me():
+    if "uid" not in session:
+        return jsonify(user=None)
+    return jsonify(user=dict(id=session["uid"], name=session["name"], role=session["role"]))
 
 
-@app.get("/api/woche/<int:jahr>/<int:kw>")
-def api_woche(jahr: int, kw: int):
+@app.post("/api/login")
+def login():
+    d = request.get_json(silent=True) or {}
+    rs = rows("select * from users where name=?", (d.get("name", "").strip(),))
+    if not rs or not check_password_hash(rs[0]["pw"], d.get("pw", "")):
+        return err("Name oder Passwort falsch", 401)
+    u = rs[0]
+    session.update(uid=u["id"], name=u["name"], role=u["role"])
+    return jsonify(user=dict(id=u["id"], name=u["name"], role=u["role"]))
+
+
+@app.post("/api/logout")
+def logout():
+    session.clear()
+    return jsonify(ok=True)
+
+
+@app.get("/api/users")
+@login_required()
+def users():
+    return jsonify(rows("select id,name,role from users order by name"))
+
+
+@app.post("/api/users")
+@login_required(admin=True)
+def add_user():
+    d = request.get_json(silent=True) or {}
+    name, pw = d.get("name", "").strip(), d.get("pw", "")
+    if not name or len(pw) < 4:
+        return err("Name und Passwort (mind. 4 Zeichen) nötig")
     try:
-        montag, _ = _wochenbereich(jahr, kw)
-    except ValueError:
-        return jsonify({"fehler": "Ungültiges Jahr oder ungültige Kalenderwoche."}), 400
+        run("insert into users(name,pw,role) values(?,?,?)",
+            (name, generate_password_hash(pw), "admin" if d.get("role") == "admin" else "user"))
+    except sqlite3.IntegrityError:
+        return err("Name existiert schon")
+    return jsonify(ok=True)
 
-    wochen, fehler, fehlertext = datenbestand()
-    if fehlertext:
-        return jsonify({"fehler": fehlertext, "warnungen": fehler}), 503
-    notizen = wochen.get((jahr, kw))
-    if not notizen:
-        return jsonify({"fehler": f"Für KW {kw:02d}/{jahr} wurden keine Notizen gefunden."}), 404
 
-    tage = []
-    for versatz, wochentag in enumerate(WOCHENTAGE):
-        datum = montag + dt.timedelta(days=versatz)
-        tage.append(
-            {
-                "datum": datum.isoformat(),
-                "wochentag": wochentag,
-                "inhalt": notizen.get(datum, ""),
-            }
-        )
-    start, ende = _wochen_text(jahr, kw)
-    return jsonify(
-        {
-            "jahr": jahr,
-            "kw": kw,
-            "bereich": f"{start} – {ende}",
-            "tage": tage,
-            "warnungen": fehler,
-        }
-    )
+@app.delete("/api/users/<int:uid>")
+@login_required(admin=True)
+def del_user(uid):
+    if uid == session["uid"]:
+        return err("Du kannst dich nicht selbst löschen")
+    run("delete from users where id=?", (uid,))
+    return jsonify(ok=True)
+
+
+@app.get("/api/messages")
+@login_required()
+def messages():
+    ch = request.args.get("channel", "allgemein")
+    after = int(request.args.get("after", 0))
+    return jsonify(rows(
+        "select m.id,m.text,m.ts,m.user_id,u.name from messages m left join users u on u.id=m.user_id "
+        "where m.channel=? and m.id>? order by m.id desc limit 200", (ch, after))[::-1])
+
+
+@app.post("/api/messages")
+@login_required()
+def post_message():
+    d = request.get_json(silent=True) or {}
+    text = (d.get("text") or "").strip()[:2000]
+    if d.get("channel") not in CHANNELS or not text:
+        return err("Ungültige Nachricht")
+    run("insert into messages(channel,user_id,text,ts) values(?,?,?,?)",
+        (d["channel"], session["uid"], text, int(time.time())))
+    return jsonify(ok=True)
+
+
+@app.get("/api/todos")
+@login_required()
+def todos():
+    return jsonify(rows(
+        "select t.*, u.name as assignee_name from todos t left join users u on u.id=t.assignee "
+        "order by t.done, t.id desc"))
+
+
+@app.post("/api/todos")
+@login_required()
+def add_todo():
+    d = request.get_json(silent=True) or {}
+    title = (d.get("title") or "").strip()[:300]
+    if not title:
+        return err("Titel fehlt")
+    run("insert into todos(title,assignee,created_by,ts) values(?,?,?,?)",
+        (title, d.get("assignee") or None, session["uid"], int(time.time())))
+    return jsonify(ok=True)
+
+
+@app.patch("/api/todos/<int:tid>")
+@login_required()
+def toggle_todo(tid):
+    run("update todos set done=1-done where id=?", (tid,))
+    return jsonify(ok=True)
+
+
+@app.delete("/api/todos/<int:tid>")
+@login_required()
+def del_todo(tid):
+    run("delete from todos where id=?", (tid,))
+    return jsonify(ok=True)
+
+
+@app.get("/api/vacations")
+@login_required()
+def vacations():
+    return jsonify(rows(
+        "select v.*, u.name from vacations v left join users u on u.id=v.user_id order by v.start"))
+
+
+@app.post("/api/vacations")
+@login_required()
+def add_vacation():
+    d = request.get_json(silent=True) or {}
+    s, e = d.get("start", ""), d.get("end", "")
+    if not s or not e or e < s:
+        return err("Bitte gültigen Zeitraum angeben")
+    run("insert into vacations(user_id,start,end,note) values(?,?,?,?)",
+        (session["uid"], s, e, (d.get("note") or "")[:200]))
+    return jsonify(ok=True)
+
+
+@app.delete("/api/vacations/<int:vid>")
+@login_required()
+def del_vacation(vid):
+    r = rows("select user_id from vacations where id=?", (vid,))
+    if r and (r[0]["user_id"] == session["uid"] or session["role"] == "admin"):
+        run("delete from vacations where id=?", (vid,))
+        return jsonify(ok=True)
+    return err("Nicht erlaubt", 403)
+
+
+@app.get("/api/files")
+@login_required()
+def files():
+    return jsonify(rows(
+        "select f.id,f.kind,f.orig,f.ts,f.user_id,u.name from files f left join users u on u.id=f.user_id "
+        "where f.kind=? order by f.id desc", (request.args.get("kind", "doc"),)))
+
+
+@app.post("/api/files")
+@login_required()
+def upload():
+    f = request.files.get("file")
+    kind = request.form.get("kind", "doc")
+    if not f or not f.filename or kind not in ("doc", "template"):
+        return err("Keine Datei")
+    stored = uuid.uuid4().hex + "_" + secure_filename(f.filename)
+    f.save(os.path.join(UP, stored))
+    run("insert into files(kind,orig,stored,user_id,ts) values(?,?,?,?,?)",
+        (kind, f.filename, stored, session["uid"], int(time.time())))
+    return jsonify(ok=True)
+
+
+@app.get("/api/files/<int:fid>/download")
+@login_required()
+def download(fid):
+    r = rows("select * from files where id=?", (fid,))
+    if not r:
+        return err("Nicht gefunden", 404)
+    return send_from_directory(UP, r[0]["stored"], as_attachment=True, download_name=r[0]["orig"])
+
+
+@app.delete("/api/files/<int:fid>")
+@login_required()
+def del_file(fid):
+    r = rows("select * from files where id=?", (fid,))
+    if r and (r[0]["user_id"] == session["uid"] or session["role"] == "admin"):
+        try:
+            os.remove(os.path.join(UP, r[0]["stored"]))
+        except OSError:
+            pass
+        run("delete from files where id=?", (fid,))
+        return jsonify(ok=True)
+    return err("Nicht erlaubt", 403)
+
+
+@app.errorhandler(413)
+def too_big(_):
+    return err("Datei zu groß (max. 25 MB)", 413)
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(debug=True, port=5000)

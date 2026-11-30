@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team Portal</title>
+<style>
+:root{--bg:#0b1026;--panel:rgba(22,30,64,.62);--line:rgba(143,184,255,.22);--ice:#8fb8ff;--amber:#ffb454;--txt:#e8eeff;--mute:#8d9ac4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.5 "Segoe UI",Roboto,system-ui,sans-serif}
+#bg{position:fixed;inset:0;z-index:0}
+[hidden]{display:none!important}
+.glass{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.tilt{transition:transform .15s ease-out;transform-style:preserve-3d;will-change:transform}
+input,select,button,textarea{font:inherit;color:var(--txt);background:rgba(8,12,34,.7);border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none}
+input:focus,select:focus{border-color:var(--amber)}
+button{cursor:pointer;transition:transform .12s,background .12s}
+button:hover{background:rgba(143,184,255,.18);transform:translateY(-1px)}
+button.pri{background:var(--amber);color:#1b1200;border:0;font-weight:600}
+button:focus-visible,a:focus-visible{outline:2px solid var(--amber)}
+#login{position:relative;z-index:1;width:min(380px,92vw);margin:14vh auto 0;padding:30px;display:grid;gap:12px}
+#login h1{margin:0 0 4px;font-size:28px;letter-spacing:.5px}
+#app{position:relative;z-index:1;display:grid;grid-template-columns:230px 1fr;gap:18px;padding:18px;height:100vh}
+nav{padding:18px;display:flex;flex-direction:column;gap:8px;perspective:700px}
+nav h2{margin:0 0 10px;font-size:20px}
+nav button{text-align:left;border-color:transparent;background:transparent;transform-origin:left center}
+nav button:hover{transform:rotateY(-14deg) translateX(6px);background:rgba(143,184,255,.14)}
+nav button.act{background:rgba(255,180,84,.16);border-color:var(--amber)}
+nav .sp{flex:1}
+main{perspective:1400px;overflow:hidden;min-width:0}
+#view{height:100%;overflow:auto;padding:22px;transform-origin:left center}
+#view.enter{animation:flip .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes flip{from{opacity:0;transform:rotateY(-32deg) translateZ(-240px)}to{opacity:1;transform:none}}
+h3{margin:0 0 14px;font-size:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.row>input{flex:1;min-width:140px}
+.tabs button.act{border-color:var(--amber);color:var(--amber)}
+#msgs{height:calc(100vh - 290px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
+.msg{max-width:72%;padding:9px 13px;border-radius:14px;background:rgba(143,184,255,.12);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.msg.me{align-self:flex-end;background:rgba(255,180,84,.18)}
+.msg b{font-size:12px;color:var(--ice)}.msg small{color:var(--mute);margin-left:6px}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateZ(-60px)}to{opacity:1;transform:none}}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:14px;background:rgba(8,12,34,.45)}
+.item.done .t{text-decoration:line-through;color:var(--mute)}
+.item .t{flex:1}.item small{color:var(--mute)}
+.x{padding:4px 9px;border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+.card{padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(8,12,34,.5)}
+.tl{overflow:auto;border:1px solid var(--line);border-radius:14px;margin-bottom:16px}
+.tl table{border-collapse:collapse;width:100%;min-width:760px}
+.tl th,.tl td{padding:5px 3px;text-align:center;font-size:11px;color:var(--mute)}
+.tl td.n{text-align:left;padding-left:12px;color:var(--txt);font-size:14px;white-space:nowrap}
+.tl td.v{background:var(--amber);border-radius:4px;box-shadow:0 0 10px rgba(255,180,84,.5)}
+.tl th.today{color:var(--amber)}
+.err{color:#ff8a8a;min-height:1.3em;font-size:13px}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100vh}nav{flex-direction:row;flex-wrap:wrap}nav h2,nav .sp{display:none}#msgs{height:50vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<form id="login" class="glass tilt" hidden>
+  <h1>Team Portal</h1>
+  <input id="ln" placeholder="Name" autocomplete="username" required>
+  <input id="lp" type="password" placeholder="Passwort" autocomplete="current-password" required>
+  <div class="err" id="le"></div>
+  <button class="pri">Einloggen</button>
+</form>
+
+<div id="app" hidden>
+  <nav class="glass" id="nav"></nav>
+  <main class="glass"><div id="view"></div></main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(u,o={}){
+  if(o.body&&!(o.body instanceof FormData)){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(o.body)}
+  const r=await fetch(u,o);const j=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401&&u!=="/api/login")showLogin();throw new Error(j.error||r.status)}
+  return j}
+const fmt=ts=>new Date(ts*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+
+/* ---------- 3D-Hintergrund ---------- */
+(()=>{
+  if(!window.THREE)return;
+  const r=new THREE.WebGLRenderer({canvas:$("#bg"),alpha:true,antialias:true}),s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,.1,200);
+  cam.position.z=32;
+  const n=1100,p=new Float32Array(n*3);for(let i=0;i<n*3;i++)p[i]=(Math.random()-.5)*90;
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(p,3));
+  const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0x8fb8ff,size:.2}));s.add(pts);
+  const mk=(geo,c,x)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,wireframe:true}));m.position.x=x;s.add(m);return m};
+  const a=mk(new THREE.IcosahedronGeometry(6,1),0xffb454,-18),b=mk(new THREE.TorusKnotGeometry(4,1.1,90,10),0x8fb8ff,20);
+  let mx=0,my=0;addEventListener("mousemove",e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+  const rs=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};rs();addEventListener("resize",rs);
+  (function loop(){pts.rotation.y+=.0006;pts.rotation.x+=.0002;a.rotation.x+=.004;a.rotation.y+=.003;b.rotation.x+=.003;b.rotation.y-=.004;
+    cam.position.x+=(mx*12-cam.position.x)*.03;cam.position.y+=(-my*12-cam.position.y)*.03;cam.lookAt(0,0,0);r.render(s,cam);requestAnimationFrame(loop)})();
+})();
+
+/* ---------- 3D-Tilt ---------- */
+document.addEventListener("mousemove",e=>{
+  const t=e.target.closest&&e.target.closest(".tilt");
+  document.querySelectorAll(".tilt.on").forEach(x=>{if(x!==t){x.style.transform="";x.classList.remove("on")}});
+  if(!t)return;const b=t.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;
+  t.classList.add("on");t.style.transform=`perspective(800px) rotateY(${x*9}deg) rotateX(${-y*9}deg) translateZ(8px)`});
+
+/* ---------- App ---------- */
+let me=null,users=[],view="chat",ch="allgemein",timer=null;
+const CH=["allgemein","projekte","random"];
+const V=$("#view");
+
+function showLogin(){clearInterval(timer);$("#app").hidden=true;$("#login").hidden=false}
+$("#login").onsubmit=async e=>{e.preventDefault();$("#le").textContent="";
+  try{const j=await api("/api/login",{method:"POST",body:{name:$("#ln").value,pw:$("#lp").value}});me=j.user;start()}
+  catch(x){$("#le").textContent=x.message}};
+
+async function boot(){const j=await api("/api/me").catch(()=>({}));if(j.user){me=j.user;start()}else showLogin()}
+async function start(){
+  $("#login").hidden=true;$("#app").hidden=false;users=await api("/api/users");
+  const items=[["chat","Chat"],["todos","Aufgaben"],["urlaub","Urlaub"],["docs","Dokus"],["vorlagen","Vorlagen"]];
+  if(me.role==="admin")items.push(["admin","Nutzer"]);
+  $("#nav").innerHTML=`<h2>Team Portal</h2>`+items.map(([k,l])=>`<button data-v="${k}">${l}</button>`).join("")+
+    `<div class="sp"></div><small style="color:var(--mute)">Eingeloggt: ${esc(me.name)}</small><button id="out">Ausloggen</button>`;
+  $("#nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="out"){api("/api/logout",{method:"POST"});me=null;showLogin();return}go(b.dataset.v)};
+  go(view)}
+
+function go(v){
+  view=v;clearInterval(timer);
+  document.querySelectorAll("#nav button[data-v]").forEach(b=>b.classList.toggle("act",b.dataset.v===v));
+  V.classList.remove("enter");void V.offsetWidth;V.classList.add("enter");
+  ({chat,todos,urlaub,docs:()=>files("doc","Dokumentationen"),vorlagen:()=>files("template","Textvorlagen"),admin})[v]()}
+
+async function chat(){
+  V.innerHTML=`<h3>Chat</h3><div class="row tabs">${CH.map(c=>`<button data-c="${c}" class="${c===ch?"act":""}">#${c}</button>`).join("")}</div>
+  <div id="msgs"></div><form class="row" id="cf" style="margin:12px 0 0"><input id="ct" placeholder="Nachricht schreiben…" autocomplete="off"><button class="pri">Senden</button></form>`;
+  let last=0;const box=$("#msgs");
+  const pull=async()=>{try{const m=await api(`/api/messages?channel=${ch}&after=${last}`);
+    if(!m.length)return;const stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
+    m.forEach(x=>{last=Math.max(last,x.id);const d=document.createElement("div");d.className="msg"+(x.user_id===me.id?" me":"");
+      d.innerHTML=`<b>${esc(x.name||"?")}</b><small>${fmt(x.ts)}</small><div>${esc(x.text)}</div>`;box.appendChild(d)});
+    if(stick||last===m[m.length-1].id&&m.length>1)box.scrollTop=box.scrollHeight}catch{}};
+  await pull();box.scrollTop=box.scrollHeight;timer=setInterval(pull,2000);
+  document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){ch=b.dataset.c;chat()}};
+  $("#cf").onsubmit=async e=>{e.preventDefault();const t=$("#ct").value.trim();if(!t)return;$("#ct").value="";
+    await api("/api/messages",{method:"POST",body:{channel:ch,text:t}});await pull();box.scrollTop=box.scrollHeight}}
+
+async function todos(){
+  const t=await api("/api/todos");
+  V.innerHTML=`<h3>Aufgaben</h3><form class="row" id="tf"><input id="tt" placeholder="Neue Aufgabe…" required>
+    <select id="ta"><option value="">Niemand</option>${users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select><button class="pri">Hinzufügen</button></form>
+    ${t.length?t.map(x=>`<div class="item ${x.done?"done":""}"><input type="checkbox" data-t="${x.id}" ${x.done?"checked":""}>
+      <div class="t">${esc(x.title)}<br><small>${x.assignee_name?"für "+esc(x.assignee_name):"offen für alle"}</small></div><button class="x" data-d="${x.id}">✕</button></div>`).join(""):`<p style="color:var(--mute)">Noch keine Aufgaben. Leg oben die erste an.</p>`}`;
+  $("#tf").onsubmit=async e=>{e.preventDefault();await api("/api/todos",{method:"POST",body:{title:$("#tt").value,assignee:$("#ta").value}});todos()};
+  V.onclick=async e=>{const c=e.target.dataset;if(c.t){await api("/api/todos/"+c.t,{method:"PATCH"});todos()}if(c.d){await api("/api/todos/"+c.d,{method:"DELETE"});todos()}}}
+
+async function urlaub(){
+  const vs=await api("/api/vacations"),days=[],today=new Date();today.setHours(12);
+  for(let i=0;i<28;i++){const d=new Date(today);d.setDate(d.getDate()+i);days.push(d)}
+  const iso=d=>d.toISOString().slice(0,10);
+  V.innerHTML=`<h3>Urlaubsübersicht</h3><div class="tl"><table><tr><th></th>${days.map((d,i)=>`<th class="${i?"":"today"}">${d.getDate()}.${d.getMonth()+1}.</th>`).join("")}</tr>
+    ${users.map(u=>`<tr><td class="n">${esc(u.name)}</td>${days.map(d=>{const k=iso(d),a=vs.some(v=>v.user_id===u.id&&v.start<=k&&v.end>=k);return `<td class="${a?"v":""}">&nbsp;</td>`}).join("")}</tr>`).join("")}</table></div>
+    <form class="row" id="vf"><input type="date" id="vs" required><input type="date" id="ve" required><input id="vn" placeholder="Notiz (optional)"><button class="pri">Urlaub eintragen</button></form>
+    ${vs.map(v=>`<div class="item"><div class="t"><b>${esc(v.name)}</b> · ${v.start} bis ${v.end}<br><small>${esc(v.note)}</small></div>
+      ${v.user_id===me.id||me.role==="admin"?`<button class="x" data-d="${v.id}">✕</button>`:""}</div>`).join("")}`;
+  $("#vf").onsubmit=async e=>{e.preventDefault();try{await api("/api/vacations",{method:"POST",body:{start:$("#vs").value,end:$("#ve").value,note:$("#vn").value}});urlaub()}catch(x){alert(x.message)}};
+  V.onclick=async e=>{const d=e.target.dataset.d;if(d){await api("/api/vacations/"+d,{method:"DELETE"});urlaub()}}}
+
+async function files(kind,title){
+  const f=await api("/api/files?kind="+kind);
+  V.innerHTML=`<h3>${title}</h3><form class="row" id="ff"><input type="file" id="fi" required><button class="pri">Hochladen</button></form>
+    ${f.length?`<div class="grid">${f.map(x=>`<div class="card tilt"><b style="word-break:break-all">${esc(x.orig)}</b><br><small style="color:var(--mute)">${esc(x.name)} · ${fmt(x.ts)}</small>
+      <div class="row" style="margin:12px 0 0"><a href="/api/files/${x.id}/download"><button type="button">Download</button></a>
+      ${x.user_id===me.id||me.role==="admin"?`<button class="x" data-d="${x.id}">✕</button>`:""}</div></div>`).join("")}</div>`:`<p style="color:var(--mute)">Noch nichts hochgeladen.</p>`}`;
+  $("#ff").onsubmit=async e=>{e.preventDefault();const fd=new FormData();fd.append("file",$("#fi").files[0]);fd.append("kind",kind);
+    try{await api("/api/files",{method:"POST",body:fd});files(kind,title)}catch(x){alert(x.message)}};
+  V.onclick=async e=>{const d=e.target.dataset.d;if(d&&confirm("Wirklich löschen?")){await api("/api/files/"+d,{method:"DELETE"});files(kind,title)}}}
+
+async function admin(){
+  users=await api("/api/users");
+  V.innerHTML=`<h3>Nutzer verwalten</h3><form class="row" id="uf"><input id="un" placeholder="Name" required><input id="up" type="password" placeholder="Passwort (mind. 4)" required>
+    <select id="ur"><option value="user">Nutzer</option><option value="admin">Admin</option></select><button class="pri">Anlegen</button></form>
+    ${users.map(u=>`<div class="item"><div class="t">${esc(u.name)} <small>${u.role}</small></div>${u.id!==me.id?`<button class="x" data-d="${u.id}">✕</button>`:""}</div>`).join("")}`;
+  $("#uf").onsubmit=async e=>{e.preventDefault();try{await api("/api/users",{method:"POST",body:{name:$("#un").value,pw:$("#up").value,role:$("#ur").value}});admin()}catch(x){alert(x.message)}};
+  V.onclick=async e=>{const d=e.target.dataset.d;if(d&&confirm("Nutzer löschen?")){await api("/api/users/"+d,{method:"DELETE"});admin()}}}
+
+boot();
+</script>
+</body>
+</html>
