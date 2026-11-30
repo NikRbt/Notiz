@@ -13,6 +13,7 @@ DB = os.path.join(DATA, "pixelboerse.db")
 N = 48                                              # Leinwand N x N
 ROUND = int(os.environ.get("ROUND_SECONDS", 1800))  # Wettrunde in Sekunden
 START, CAP, TICK, MAXPRICE = 100, 300, 20, 50       # Startgeld, Einkommens-Deckel, Sek. pro Münze, Max-Preis
+BONUS, SHIELD_COST, SHIELD_SECS = 50, 15, 600       # Tagesbonus, Schildpreis, Schilddauer
 
 
 def secret_key():
@@ -44,11 +45,19 @@ create table if not exists users(id integer primary key, name text unique collat
 create table if not exists pixels(x integer, y integer, color integer, owner integer, price integer, primary key(x,y));
 create table if not exists log(id integer primary key, x integer, y integer);
 create table if not exists rounds(id integer primary key, ends integer, resolved integer default 0, winner integer);
+create table if not exists chat(id integer primary key, user_id integer, text text, ts integer);
 create table if not exists bets(id integer primary key, round_id integer, user_id integer, color integer, stake integer);
 """
 _c = sqlite3.connect(DB)
 _c.execute("pragma journal_mode=wal")
 _c.executescript(SCHEMA)
+for _q in ("alter table users add column last_bonus integer default 0", "alter table pixels add column shield integer default 0",
+           "alter table log add column uid integer", "alter table log add column color integer",
+           "alter table log add column ts integer"):  # Migration für ältere Datenbanken
+    try:
+        _c.execute(_q)
+    except sqlite3.OperationalError:
+        pass
 _c.commit()
 _c.close()
 
@@ -214,27 +223,35 @@ def state():
     with tx():
         earn(uid)
         settle_rounds()
-    try:
-        since = max(0, int(request.args.get("since", 0)))
-    except ValueError:
-        since = 0
+
+    def arg(k):
+        try:
+            return max(0, int(request.args.get(k, 0)))
+        except ValueError:
+            return 0
+    since, cs, now = arg("since"), arg("chat"), int(time.time())
     last = rows("select coalesce(max(id),0) m from log")[0]["m"]
     full = since == 0 or since > last  # since > last: Datenbank wurde zurückgesetzt
-    base = "select p.x,p.y,p.color,p.price,u.name owner from pixels p left join users u on u.id=p.owner"
+    base = "select p.x,p.y,p.color,p.price,p.shield,u.name owner from pixels p left join users u on u.id=p.owner"
     px = rows(base) if full else rows(
         base + " where exists(select 1 from log l where l.id>? and l.x=p.x and l.y=p.y)", (since,))
     r = rows("select * from rounds where resolved=0")[0]
     prev = rows("select winner from rounds where resolved=1 order by id desc limit 1")
+    u = rows("select coins,last_bonus from users where id=?", (uid,))[0]
     return jsonify(
-        coins=rows("select coins from users where id=?", (uid,))[0]["coins"],
+        coins=u["coins"], now=now, bonus=(u["last_bonus"] or 0) != now // 86400,
         last=last, full=full, pixels=px,
-        round=dict(ends_in=max(0, r["ends"] - int(time.time())),
+        round=dict(ends_in=max(0, r["ends"] - now),
                    pot=rows("select coalesce(sum(stake),0) s from bets where round_id=?", (r["id"],))[0]["s"],
                    mine=rows("select color, sum(stake) s from bets where round_id=? and user_id=? group by color",
                              (r["id"], uid))),
         counts=rows("select color, count(*) n from pixels group by color order by n desc, color limit 5"),
         prev=prev[0]["winner"] if prev else None, has_prev=bool(prev),
-        board=rows("select name, coins from users order by coins desc, name limit 10"))
+        board=rows("select name, coins from users order by coins desc, name limit 10"),
+        owned=rows("select u.name, count(*) n from pixels p join users u on u.id=p.owner group by p.owner order by n desc, u.name limit 5"),
+        feed=rows("select l.x,l.y,l.color,u.name from log l left join users u on u.id=l.uid where l.color is not null order by l.id desc limit 8"),
+        chat=rows("select * from (select c.id,c.text,u.name from chat c left join users u on u.id=c.user_id "
+                  "where c.id>? order by c.id desc limit 50) order by id", (cs,)))
 
 
 def ints(d, *keys):
@@ -251,12 +268,15 @@ def paint():
     if not v or not (0 <= v[0] < N and 0 <= v[1] < N and 0 <= v[2] < 16):
         return err("Ungültiger Pixel oder ungültige Farbe")
     x, y, c = v
-    uid = session["uid"]
+    uid, now = session["uid"], int(time.time())
     with tx():
         earn(uid)
         p = rows("select * from pixels where x=? and y=?", (x, y))
         p = p[0] if p else None
         own = bool(p and p["owner"] == uid)
+        shield = (p.get("shield") or 0) if p else 0
+        if p and not own and shield > now:
+            return err("Dieser Pixel ist noch %d Min. geschützt" % ((shield - now) // 60 + 1))
         cost = 0 if own else (p["price"] if p else 1)
         coins = rows("select coins from users where id=?", (uid,))[0]["coins"]
         if cost > coins:
@@ -266,9 +286,57 @@ def paint():
             if p and p["owner"]:
                 run("update users set coins=coins+? where id=?", (cost, p["owner"]))
         price = p["price"] if own else min(cost + 1, MAXPRICE)
-        run("insert or replace into pixels(x,y,color,owner,price) values(?,?,?,?,?)", (x, y, c, uid, price))
-        run("insert into log(x,y) values(?,?)", (x, y))
+        run("insert or replace into pixels(x,y,color,owner,price,shield) values(?,?,?,?,?,?)",
+            (x, y, c, uid, price, shield if own else 0))
+        run("insert into log(x,y,uid,color,ts) values(?,?,?,?,?)", (x, y, uid, c, now))
     return jsonify(ok=True)
+
+
+@app.post("/api/shield")
+@login_required
+def shield():
+    v = ints(request.get_json(silent=True) or {}, "x", "y")
+    if not v:
+        return err("Kein Pixel gewählt")
+    uid, now = session["uid"], int(time.time())
+    with tx():
+        earn(uid)
+        p = rows("select owner from pixels where x=? and y=?", v)
+        if not p or p[0]["owner"] != uid:
+            return err("Das ist nicht dein Pixel")
+        if rows("select coins from users where id=?", (uid,))[0]["coins"] < SHIELD_COST:
+            return err("Ein Schild kostet %d Münzen" % SHIELD_COST)
+        run("update users set coins=coins-? where id=?", (SHIELD_COST, uid))
+        run("update pixels set shield=? where x=? and y=?", (now + SHIELD_SECS, v[0], v[1]))
+        run("insert into log(x,y,uid,color,ts) values(?,?,?,NULL,?)", (v[0], v[1], uid, now))  # nur zum Synchronisieren
+    return jsonify(ok=True)
+
+
+@app.post("/api/bonus")
+@login_required
+def bonus():
+    uid, day = session["uid"], int(time.time()) // 86400
+    with tx():
+        if (rows("select last_bonus from users where id=?", (uid,))[0]["last_bonus"] or 0) == day:
+            return err("Den Tagesbonus hast du heute schon geholt")
+        run("update users set coins=coins+?, last_bonus=? where id=?", (BONUS, day, uid))
+    return jsonify(ok=True)
+
+
+@app.post("/api/chat")
+@login_required
+def chat_post():
+    t = str((request.get_json(silent=True) or {}).get("text") or "").strip()[:300]
+    if not t:
+        return err("Leere Nachricht")
+    run("insert into chat(user_id,text,ts) values(?,?,?)", (session["uid"], t, int(time.time())))
+    return jsonify(ok=True)
+
+
+@app.get("/api/history")
+@login_required
+def history():
+    return jsonify(rows("select x,y,color from log where color is not null order by id limit 30000"))
 
 
 @app.post("/api/bet")
