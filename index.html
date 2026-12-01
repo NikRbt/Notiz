@@ -67,6 +67,15 @@ ul.mn{list-style:none;margin:0;padding:2px;position:absolute;display:none;min-wi
 .mg button{width:18px;height:18px;padding:0;font:bold 11px Arial;border:0;background:#c0c0c0;box-shadow:inset -1px -1px #808080,inset 1px 1px #fff}.mg button.o{box-shadow:none;border:1px solid #808080;background:#c0c0c0}
 .n1{color:#00f}.n2{color:#080}.n3{color:#f00}.n4{color:#008}.n5,.n6,.n7,.n8{color:#800}
 #off{position:fixed;inset:0;background:#000;color:#ffa500;z-index:300000;display:grid;place-items:center;text-align:center;font:bold 18px "Courier New",monospace;cursor:default}
+#lg{position:fixed;inset:0;background:#008080;z-index:400000;display:grid;place-items:center}
+#lg .win{position:static;width:min(340px,92vw)}
+.cr{flex:1;display:flex;gap:4px;padding:4px;min-height:0}.cl{flex:1;overflow:auto;padding:4px;user-select:text;-webkit-user-select:text;word-break:break-word}.cl .mut{padding:0}.cu{width:120px;overflow:auto;padding:4px}
+.ci{display:flex;gap:4px;padding:0 4px 4px}.ci input{flex:1;padding:3px;font:inherit}
+.pl{flex-direction:column;flex-wrap:nowrap;gap:14px}.po{line-height:1.5}.op{position:relative;margin-top:4px;padding:3px 6px;border:1px solid #808080;background:#fff;overflow:hidden}
+.op .bar{position:absolute;left:0;top:0;bottom:0;background:#99aabb;opacity:.6}.op span{position:relative}.op.can{cursor:pointer}.op.can:hover{outline:1px dotted #000080}
+.bt{width:100%;border-collapse:collapse}.bt th{text-align:left;background:#c0c0c0;padding:2px 6px}.bt td{padding:2px 6px}.bt tr.me td{background:#000080;color:#fff}
+.bl{position:fixed;right:8px;bottom:36px;z-index:300001;padding:8px 12px;max-width:260px;border:1px solid #000}
+.dg textarea{font:inherit;margin-top:4px}#onl{color:#060;cursor:pointer}
 </style>
 </head>
 <body>
@@ -75,8 +84,11 @@ ul.mn{list-style:none;margin:0;padding:2px;position:absolute;display:none;min-wi
 <div id="bar" class="rz">
   <button class="btn" id="st"><svg width="16" height="14" shape-rendering="crispEdges"><rect x="1" y="1" width="6" height="5" fill="#f00"/><rect x="8" y="1" width="6" height="5" fill="#0a0"/><rect x="1" y="7" width="6" height="5" fill="#00f"/><rect x="8" y="7" width="6" height="5" fill="#fc0"/></svg>Start</button>
   <div class="ql" id="ql"></div><div id="tasks"></div>
-  <div id="tray"><span title="Sound">♪</span><span id="clk"></span></div>
+  <div id="tray"><span id="pts" title="Deine Punkte"></span><span id="onl" title="Wer ist online?"></span><span id="clk"></span></div>
 </div>
+<div id="lg"><div class="win rz"><div class="tb"><b>Log On to Azubi-OS 95</b></div>
+<div class="dg">Name:<input id="ln" autocomplete="username"> Passwort:<input id="lp" type="password" autocomplete="current-password"> Einladungscode (nur bei neuem Namen, falls verlangt):<input id="lc"><div id="le" style="color:#a00;min-height:1.5em;line-height:1.3"></div></div>
+<div class="db"><button class="btn" id="lo">OK</button></div></div></div>
 <div id="off" hidden>Sie können den Computer jetzt ausschalten.<br><br>(Klicken zum Neustart)</div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -94,7 +106,10 @@ np:'<rect x="6" y="3" width="20" height="26" fill="#fff" stroke="#000"/><path d=
 paint:'<rect x="3" y="6" width="26" height="20" rx="8" fill="#e8d8a8" stroke="#000"/><circle cx="11" cy="13" r="2.5" fill="#f00"/><circle cx="18" cy="11" r="2.5" fill="#00f"/><circle cx="23" cy="17" r="2.5" fill="#0a0"/>',
 calc:'<rect x="6" y="3" width="20" height="26" fill="#c0c0c0" stroke="#000"/><rect x="9" y="6" width="14" height="5" fill="#cfe"/><path d="M10 16h3M15 16h3M20 16h3M10 21h3M15 21h3M20 21h3M10 26h3M15 26h3" stroke="#000" stroke-width="2"/>',
 mine:'<circle cx="16" cy="16" r="7" fill="#000"/><path d="M16 5v22M5 16h22M8 8l16 16M24 8L8 24" stroke="#000"/><rect x="13" y="12" width="3" height="3" fill="#fff"/>',
-desk:'<rect x="3" y="6" width="26" height="20" fill="#008080" stroke="#000"/><rect x="3" y="22" width="26" height="4" fill="#c0c0c0" stroke="#000"/>'};
+desk:'<rect x="3" y="6" width="26" height="20" fill="#008080" stroke="#000"/><rect x="3" y="22" width="26" height="4" fill="#c0c0c0" stroke="#000"/>',
+chat:'<path d="M3 5h26v16H14l-7 6v-6H3z" fill="#fff" stroke="#000"/><path d="M8 10h16M8 14h10" stroke="#00f"/>',
+poll:'<rect x="4" y="4" width="24" height="24" fill="#fff" stroke="#000"/><rect x="8" y="9" width="12" height="4" fill="#00f"/><rect x="8" y="16" width="16" height="4" fill="#0a0"/><rect x="8" y="23" width="7" height="3" fill="#f00"/>',
+cup:'<path d="M9 5h14v8a7 7 0 0 1-14 0z" fill="#ffd84a" stroke="#000"/><rect x="13" y="19" width="6" height="5" fill="#ffd84a" stroke="#000"/><rect x="9" y="24" width="14" height="4" fill="#808080" stroke="#000"/>'};
 const svg=(n,s=32)=>`<svg width="${s}" height="${s}" viewBox="0 0 32 32" shape-rendering="crispEdges">${IC[n]||IC.np}</svg>`;
 
 /* Menüs */
@@ -152,9 +167,9 @@ const refreshAll=()=>wins.forEach(x=>x.refresh&&x.refresh());
 function dialog(t,body,btns=["OK"],ic="np"){return new Promise(res=>{
   const w=openWin({t,ic,w:330,h:0,dlg:true,make(w){
     w.body.innerHTML=`<div class="dg">${body}</div><div class="db">${btns.map((b,i)=>`<button class="btn" data-b="${i}">${b}</button>`).join("")}</div>`;
-    const go=i=>{const v=w.body.querySelector("input,select");res({i,btn:btns[i]??null,val:v?v.value:""});w.close()};
+    const go=i=>{const v=[...w.body.querySelectorAll("input,select,textarea")].map(x=>x.value);res({i,btn:btns[i]??null,val:v[0]??"",vals:v});w.close()};
     w.body.onclick=e=>{const b=e.target.closest("[data-b]");if(b)go(+b.dataset.b)};
-    w.body.onkeydown=e=>{if(e.key==="Enter")go(0)};w.onclose=()=>res({i:-1,btn:null,val:""});
+    w.body.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName!=="TEXTAREA")go(0)};w.onclose=()=>res({i:-1,btn:null,val:""});
     const f=w.body.querySelector("input,select");f&&f.focus()}})})}
 const grid=(w,items,empty="(leer)")=>{w.sel=null;
   w.body.innerHTML='<div class="sk fl">'+(items.map(([l,ic],k)=>`<div class="fi" data-k="${k}">${svg(ic)}<span>${esc(l)}</span></div>`).join("")||`<i class="mut">${empty}</i>`)+"</div>";
@@ -224,7 +239,7 @@ mine:{t:"Minesweeper",ic:"mine",w:196,h:310,make(w){
     if(first){first=0;let p=0;while(p<M){const k=Math.random()*S*S|0;if(k!==i&&!g[k].m&&!nb(i).includes(k)){g[k].m=1;p++}}g.forEach((x,k)=>x.n=nb(k).filter(j=>g[j].m).length)}
     if(c.m){g.forEach(x=>{if(x.m)x.o=1});over=1;face.textContent="☹";w.status("Verloren!")}
     else{const st=[i];while(st.length){const k=st.pop(),q=g[k];if(q.o||q.f)continue;q.o=1;if(!q.n)st.push(...nb(k))}
-      if(g.every(x=>x.m||x.o)){over=1;face.textContent="☻";w.status("Gewonnen!")}}draw()};
+      if(g.every(x=>x.m||x.o)){over=1;face.textContent="☻";w.status("Gewonnen!");award("mine",w)}}draw()};
   grid.oncontextmenu=e=>{e.preventDefault();const b=e.target.closest("button");if(!b||over)return;const c=g[+b.dataset.k];if(!c.o)c.f=!c.f;draw()};
   face.onclick=init;init()}},
 docs:()=>lister("docs"),bin:()=>lister("bin"),
@@ -257,16 +272,16 @@ $("#off").onclick=()=>location.reload();
 /* Startmenü, Schnellstart, Uhr */
 const run=id=>()=>launch(id);
 $("#sm").innerHTML='<b class="ban"><span>Azubi-OS</span> 95</b>'+mh([
- {l:"Programs",ic:"folder",s:[{l:"Accessories",s:[{l:"Notepad",a:run("notepad")},{l:"Paint",a:run("paint")},{l:"Calculator",a:run("calc")},{l:"WordPad",a:()=>launch("notepad",{wp:1})}]},{l:"Games",s:[{l:"Minesweeper",a:run("mine")}]},{l:"Internet",s:[{l:"Internet Explorer",a:run("ie")}]}]},
+ {l:"Programs",ic:"folder",s:[{l:"Accessories",s:[{l:"Notepad",a:run("notepad")},{l:"Paint",a:run("paint")},{l:"Calculator",a:run("calc")},{l:"WordPad",a:()=>launch("notepad",{wp:1})}]},{l:"Games",s:[{l:"Minesweeper",a:run("mine")}]},{l:"Internet",s:[{l:"Internet Explorer",a:run("ie")}]},{l:"Azubi-Netz",s:[{l:"Azubi-Chat",a:run("chat")},{l:"Umfragen",a:run("polls")},{l:"Rangliste",a:run("board")}]}]},
  {l:"Documents",ic:"folder",a:run("docs")},
  {l:"Settings",ic:"cp",s:[{l:"Control Panel",a:run("cpanel")},{l:"Display Settings",a:display},{l:"System Settings",a:sysinfo}]},
- {l:"Find",ic:"pc",a:finder},{l:"Help",ic:"np",a:about},{l:"Run...",ic:"np",a:runDlg},{sep:1},{l:"Shut Down...",ic:"pc",a:shutdown}]);
+ {l:"Find",ic:"pc",a:finder},{l:"Help",ic:"np",a:about},{l:"Run...",ic:"np",a:runDlg},{sep:1},{l:"Log Off...",ic:"pc",a:logoff},{l:"Shut Down...",ic:"pc",a:shutdown}]);
 const showDesk=()=>{wins.filter(x=>!x.A.dlg).forEach(x=>{x.min=1;x.el.style.display="none";x.btn.classList.remove("on")});cur=null};
 [["desk","Show Desktop",showDesk],["ie","Internet Explorer",run("ie")],["np","Notepad",run("notepad")]].forEach(([ic,t,f])=>{const b=document.createElement("button");b.title=t;b.innerHTML=svg(ic,18);b.onclick=f;$("#ql").appendChild(b)});
 const clk=()=>{const d=new Date();$("#clk").textContent=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});$("#clk").title=d.toLocaleDateString("de-DE")};clk();setInterval(clk,10000);
 
 /* Desktop-Icons, Kontextmenü */
-const DI=[["My Computer","pc","mycomp"],["Recycle Bin","bin","bin"],["My Documents","folder","docs"],["Network Neighborhood","net","net"],["Internet Explorer","ie","ie"],["Control Panel","cp","cpanel"],["Notepad","np","notepad"],["Paint","paint","paint"]];
+const DI=[["My Computer","pc","mycomp"],["Recycle Bin","bin","bin"],["My Documents","folder","docs"],["Network Neighborhood","net","net"],["Internet Explorer","ie","ie"],["Control Panel","cp","cpanel"],["Notepad","np","notepad"],["Paint","paint","paint"],["Azubi-Chat","chat","chat"],["Umfragen","poll","polls"],["Rangliste","cup","board"]];
 const savePos=()=>{const p={};document.querySelectorAll(".ic").forEach(x=>p[x.dataset.app]=[parseInt(x.style.left),parseInt(x.style.top)]);LS.set("w95pos",JSON.stringify(p))};
 function icons(arrange){const pos=arrange?{}:J("w95pos",{}),h=Math.max(1,Math.floor(($("#desk").clientHeight-10)/84));
   document.querySelectorAll(".ic").forEach(x=>x.remove());
@@ -283,6 +298,56 @@ $("#desk").addEventListener("pointerdown",e=>{const ic=e.target.closest(".ic");d
 $("#desk").addEventListener("contextmenu",e=>{if(e.target.closest(".win"))return;e.preventDefault();ACT=ACT.slice();
   const m=$("#cm");m.innerHTML=lis([{l:"Arrange Icons",a:()=>icons(1)},{l:"Refresh",a:()=>{const d=$("#desk");d.style.opacity=".5";setTimeout(()=>{d.style.opacity="";icons()},90)}},{sep:1},{l:"New",s:[{l:"Text Document",a:newDoc}]},{sep:1},{l:"Properties",a:display}]);
   m.style.display="block";m.style.left=Math.min(e.clientX,innerWidth-170)+"px";m.style.top=Math.min(e.clientY,innerHeight-160)+"px"});
+/* ---------- Online-Teil: Anmeldung, Sync, Chat, Umfragen, Rangliste ---------- */
+let me=null,chatSince=0,CH=[],S={online:[],board:[],polls:[],points:0},syncing=false,syncT=null,seeded=false;
+async function api(u,o={}){if(o.body){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(o.body)}
+  let r;try{r=await fetch(u,o)}catch{throw new Error("Server nicht erreichbar. Bitte Verbindung prüfen.")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401&&u!=="/api/login")needLogin("Sitzung abgelaufen. Bitte neu anmelden.");throw new Error(j.error||(r.status>=500?"Serverfehler ("+r.status+")":"Fehler "+r.status))}return j}
+function needLogin(m){clearInterval(syncT);me=null;$("#lg").hidden=false;$("#le").textContent=m||"";$("#ln").focus()}
+function balloon(t){const b=document.createElement("div");b.className="bl rz";b.textContent=t;document.body.appendChild(b);setTimeout(()=>b.remove(),5000)}
+async function sync(){
+  if(!me||syncing)return;syncing=true;
+  try{const s=await api("/api/sync?chat="+chatSince),fresh=s.chat;
+    fresh.forEach(m=>chatSince=Math.max(chatSince,m.id));CH=CH.concat(fresh).slice(-200);S=s;
+    $("#onl").textContent="● "+s.online.length;$("#onl").title="Online: "+s.online.map(o=>o.name).join(", ");$("#pts").textContent="★ "+s.points;
+    if(s.bonus)balloon("Tagesbonus: +"+s.bonus+" Punkte!");
+    const open=wins.some(x=>x.A.t==="Azubi-Chat"&&cur===x),others=fresh.filter(m=>m.name!==me.name);
+    if(seeded&&others.length&&!open)balloon("Neue Nachricht von "+others[others.length-1].name);
+    seeded=true;wins.forEach(x=>x.onsync&&x.onsync(s,fresh))}
+  catch{}finally{syncing=false}}
+function startSession(u){me=u;$("#lg").hidden=true;CH=[];chatSince=0;seeded=false;clearInterval(syncT);sync();syncT=setInterval(sync,2000)}
+async function doLogin(){const b=$("#lo");b.disabled=true;$("#le").textContent="";
+  try{await api("/api/login",{method:"POST",body:{name:$("#ln").value.trim(),pw:$("#lp").value,code:$("#lc").value.trim()}});$("#lp").value="";
+    const c=await api("/api/me");if(!c.user)throw new Error("Die Sitzung wird nicht gespeichert. Bitte Cookies erlauben.");startSession(c.user)}
+  catch(e){$("#le").textContent=e.message}finally{b.disabled=false}}
+$("#lo").onclick=doLogin;$("#lg").onkeydown=e=>{if(e.key==="Enter")doLogin()};$("#onl").onclick=()=>me&&launch("chat");
+async function logoff(){const r=await dialog("Log Off","Möchtest du dich abmelden?",["Yes","No"],"pc");if(r.btn==="Yes"){await api("/api/logout",{method:"POST"}).catch(()=>{});location.reload()}}
+async function award(kind,w){try{const r=await api("/api/award",{method:"POST",body:{kind}});w&&w.status(r.gain?"Gewonnen! +"+r.gain+" Punkte":"Gewonnen! (Tageslimit für Punkte erreicht)");sync()}catch{}}
+
+APPS.chat={t:"Azubi-Chat",ic:"chat",w:540,h:350,make(w){
+  w.body.innerHTML='<div class="cr"><div class="sk cl"></div><div class="sk cu"></div></div><div class="ci"><input class="sk" maxlength="300" placeholder="Nachricht…"><button class="btn">Send</button></div>';
+  const log=w.body.querySelector(".cl"),us=w.body.querySelector(".cu"),inp=w.body.querySelector("input");
+  const line=m=>{const d=document.createElement("div");d.innerHTML=`<span class="mut">[${new Date(m.ts*1000).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}]</span> <b>${esc(m.name||"?")}</b>: ${esc(m.text)}`;return d};
+  const add=ms=>{const st=log.scrollTop+log.clientHeight>=log.scrollHeight-30;ms.forEach(m=>log.appendChild(line(m)));if(st)log.scrollTop=log.scrollHeight};
+  const users=()=>{us.innerHTML="<b>Online ("+S.online.length+")</b>"+S.online.map(o=>"<div>● "+esc(o.name)+"</div>").join("")};
+  CH.forEach(m=>log.appendChild(line(m)));log.scrollTop=log.scrollHeight;users();
+  w.onsync=(s,fresh)=>{add(fresh);users()};
+  const send=async()=>{const t=inp.value.trim();if(!t)return;inp.value="";try{await api("/api/chat",{method:"POST",body:{text:t}});sync()}catch(e){w.status(e.message)}};
+  w.body.querySelector(".btn").onclick=send;inp.onkeydown=e=>{if(e.key==="Enter")send()};inp.focus()}};
+APPS.polls={t:"Umfragen",ic:"poll",w:480,h:390,make(w){
+  w.body.innerHTML='<div class="sk fl pl"></div>';const box=w.body.firstChild;
+  const draw=()=>{const st=box.scrollTop;box.innerHTML=S.polls.length?S.polls.map(p=>{const tot=p.options.reduce((a,o)=>a+o.n,0);
+    return `<div class="po"><b>${esc(p.question)}</b> <span class="mut">von ${esc(p.by||"?")}</span>`+p.options.map(o=>`<div class="op${p.my?"":" can"}" data-o="${o.id}"><div class="bar" style="width:${tot?Math.round(o.n*100/tot):0}%"></div><span>${p.my===o.id?"✔ ":""}${esc(o.text)} (${o.n})</span></div>`).join("")+"</div>"}).join(""):'<i class="mut">Noch keine Umfragen. Lege über Poll → New Poll die erste an.</i>';box.scrollTop=st;w.status("Abstimmen gibt +1 Punkt")};
+  w.onsync=draw;draw();
+  box.onclick=async e=>{const o=e.target.closest(".op.can");if(!o)return;try{await api("/api/vote",{method:"POST",body:{option:+o.dataset.o}});sync()}catch(x){w.status(x.message)}};
+  const neu=async()=>{const r=await dialog("New Poll",'Frage:<input maxlength="120"><br>Antworten (eine pro Zeile, 2 bis 5):<textarea rows="5" style="width:100%"></textarea>',["OK","Cancel"],"poll");
+    if(r.btn!=="OK")return;try{await api("/api/polls",{method:"POST",body:{question:r.vals[0],options:r.vals[1].split("\n")}});sync()}catch(x){dialog("Fehler",esc(x.message),["OK"],"poll")}};
+  w.menu([{l:"Poll",s:[{l:"New Poll...",a:neu},{sep:1},{l:"Close",a:w.close}]}])}};
+APPS.board={t:"Rangliste",ic:"cup",w:360,h:390,make(w){
+  const draw=()=>{w.body.innerHTML='<div class="sk fl"><table class="bt"><tr><th>#</th><th>Name</th><th>Punkte</th></tr>'+S.board.map((b,i)=>`<tr${b.name===me.name?' class="me"':""}><td>${i+1}</td><td>${esc(b.name)}</td><td>${b.points}</td></tr>`).join("")+'</table></div><div class="dg">Punkte: Tagesbonus +5, Umfrage-Stimme +1, Minesweeper-Sieg +10 (max. 3 pro Tag).</div>';w.status("Du hast "+S.points+" Punkte")};
+  w.onsync=draw;draw()}};
+(async()=>{try{const j=await api("/api/me");j.user?startSession(j.user):needLogin("")}catch{needLogin("")}})();
 setBg(bg());icons();
 </script>
 </body>
