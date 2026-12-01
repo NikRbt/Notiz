@@ -76,6 +76,33 @@ ul.mn{list-style:none;margin:0;padding:2px;position:absolute;display:none;min-wi
 .bt{width:100%;border-collapse:collapse}.bt th{text-align:left;background:#c0c0c0;padding:2px 6px}.bt td{padding:2px 6px}.bt tr.me td{background:#000080;color:#fff}
 .bl{position:fixed;right:8px;bottom:36px;z-index:300001;padding:8px 12px;max-width:260px;border:1px solid #000}
 .dg textarea{font:inherit;margin-top:4px}#onl{color:#060;cursor:pointer}
+.share-peer{display:block;width:100%;margin-bottom:4px;text-align:left}
+.share-pane{display:flex;flex-direction:column;gap:7px;min-height:100%}
+.shared-files{flex:1;min-height:70px;overflow:auto;border-top:1px solid #808080;padding-top:5px}
+.shared-file{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px dotted #808080}
+.shared-file span{overflow:hidden;text-overflow:ellipsis}
+.share-form{display:flex;gap:4px;align-items:center;padding:4px}
+.share-form input[type=file]{min-width:0;max-width:220px}
+.doc-list{display:flex;flex-direction:column;gap:4px;padding:7px}
+.doc-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px}
+.doc-toolbar{display:flex;gap:5px;padding:5px}
+.doc-conflict{margin-left:auto}
+.admin-shell{display:flex;flex:1;flex-direction:column;gap:6px;padding:6px;min-height:0}
+.admin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.admin-stat{padding:5px;text-align:center}.admin-stat b{display:block;font-size:15px}
+.admin-toolbar{display:flex;gap:5px}.admin-toolbar input{flex:1;min-width:0;padding:3px}
+.admin-layout{display:flex;gap:6px;flex:1;min-height:0}
+.admin-list{width:52%;overflow:auto;padding:5px}
+.admin-user{display:block;width:100%;margin-bottom:4px;padding:5px;text-align:left}
+.admin-user.selected{background:#000080;color:#fff}
+.admin-user small{display:block;margin-top:3px}
+.admin-editor{flex:1;overflow:auto;padding:8px}
+.admin-editor label{display:block;margin-bottom:7px}
+.admin-editor input:not([type=checkbox]),.admin-editor select{display:block;width:100%;margin-top:3px;padding:3px;font:inherit}
+.admin-editor .admin-check{display:flex;align-items:center;gap:5px}
+.admin-actions{display:flex;flex-wrap:wrap;gap:5px}
+.admin-danger{color:#900}
+.admin-blocked{color:#900;font-weight:bold}
 </style>
 </head>
 <body>
@@ -87,8 +114,8 @@ ul.mn{list-style:none;margin:0;padding:2px;position:absolute;display:none;min-wi
   <div id="tray"><span id="pts" title="Deine Punkte"></span><span id="onl" title="Wer ist online?"></span><span id="clk"></span></div>
 </div>
 <div id="lg"><div class="win rz"><div class="tb"><b>Log On to Azubi-OS 95</b></div>
-<div class="dg">Name:<input id="ln" autocomplete="username"> Passwort:<input id="lp" type="password" autocomplete="current-password"> Einladungscode (nur bei neuem Namen, falls verlangt):<input id="lc"><div id="le" style="color:#a00;min-height:1.5em;line-height:1.3"></div></div>
-<div class="db"><button class="btn" id="lo">OK</button></div></div></div>
+<div class="dg">Anmelden mit bestehendem Konto oder ein neues Konto registrieren.<br><br>Name:<input id="ln" autocomplete="username"> Passwort:<input id="lp" type="password" autocomplete="current-password">Passwort wiederholen (nur Registrierung):<input id="lpc" type="password" autocomplete="new-password"><div id="le" style="color:#a00;min-height:1.5em;line-height:1.3"></div></div>
+<div class="db"><button class="btn" id="lo">Anmelden</button><button class="btn" id="register">Registrieren</button></div></div></div>
 <div id="off" hidden>Sie können den Computer jetzt ausschalten.<br><br>(Klicken zum Neustart)</div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -272,7 +299,7 @@ $("#off").onclick=()=>location.reload();
 /* Startmenü, Schnellstart, Uhr */
 const run=id=>()=>launch(id);
 $("#sm").innerHTML='<b class="ban"><span>Azubi-OS</span> 95</b>'+mh([
- {l:"Programs",ic:"folder",s:[{l:"Accessories",s:[{l:"Notepad",a:run("notepad")},{l:"Paint",a:run("paint")},{l:"Calculator",a:run("calc")},{l:"WordPad",a:()=>launch("notepad",{wp:1})}]},{l:"Games",s:[{l:"Minesweeper",a:run("mine")}]},{l:"Internet",s:[{l:"Internet Explorer",a:run("ie")}]},{l:"Azubi-Netz",s:[{l:"Azubi-Chat",a:run("chat")},{l:"Umfragen",a:run("polls")},{l:"Rangliste",a:run("board")}]}]},
+ {l:"Programs",ic:"folder",s:[{l:"Accessories",s:[{l:"Notepad",a:run("notepad")},{l:"Paint",a:run("paint")},{l:"Calculator",a:run("calc")},{l:"WordPad",a:()=>launch("notepad",{wp:1})}]},{l:"Games",s:[{l:"Minesweeper",a:run("mine")}]},{l:"Internet",s:[{l:"Internet Explorer",a:run("ie")}]},{l:"Azubi-Netz",s:[{l:"Azubi-Chat",a:run("chat")},{l:"Online-Benutzer",a:run("people")},{l:"Dateien teilen",a:run("files")},{l:"Gemeinsame Texte",a:run("shared")},{l:"Umfragen",a:run("polls")},{l:"Rangliste",a:run("board")}]}]},
  {l:"Documents",ic:"folder",a:run("docs")},
  {l:"Settings",ic:"cp",s:[{l:"Control Panel",a:run("cpanel")},{l:"Display Settings",a:display},{l:"System Settings",a:sysinfo}]},
  {l:"Find",ic:"pc",a:finder},{l:"Help",ic:"np",a:about},{l:"Run...",ic:"np",a:runDlg},{sep:1},{l:"Log Off...",ic:"pc",a:logoff},{l:"Shut Down...",ic:"pc",a:shutdown}]);
@@ -281,11 +308,11 @@ const showDesk=()=>{wins.filter(x=>!x.A.dlg).forEach(x=>{x.min=1;x.el.style.disp
 const clk=()=>{const d=new Date();$("#clk").textContent=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});$("#clk").title=d.toLocaleDateString("de-DE")};clk();setInterval(clk,10000);
 
 /* Desktop-Icons, Kontextmenü */
-const DI=[["My Computer","pc","mycomp"],["Recycle Bin","bin","bin"],["My Documents","folder","docs"],["Network Neighborhood","net","net"],["Internet Explorer","ie","ie"],["Control Panel","cp","cpanel"],["Notepad","np","notepad"],["Paint","paint","paint"],["Azubi-Chat","chat","chat"],["Umfragen","poll","polls"],["Rangliste","cup","board"]];
+const DI=[["My Computer","pc","mycomp"],["Recycle Bin","bin","bin"],["My Documents","folder","docs"],["Network Neighborhood","net","net"],["Online Users","net","people"],["Shared Files","folder","files"],["Shared Texts","np","shared"],["Admin Center","cp","admin"],["Internet Explorer","ie","ie"],["Control Panel","cp","cpanel"],["Notepad","np","notepad"],["Paint","paint","paint"],["Azubi-Chat","chat","chat"],["Umfragen","poll","polls"],["Rangliste","cup","board"]];
 const savePos=()=>{const p={};document.querySelectorAll(".ic").forEach(x=>p[x.dataset.app]=[parseInt(x.style.left),parseInt(x.style.top)]);LS.set("w95pos",JSON.stringify(p))};
 function icons(arrange){const pos=arrange?{}:J("w95pos",{}),h=Math.max(1,Math.floor(($("#desk").clientHeight-10)/84));
   document.querySelectorAll(".ic").forEach(x=>x.remove());
-  DI.forEach(([l,ic,app],i)=>{const e=document.createElement("div"),p=pos[app]||[8+Math.floor(i/h)*84,8+(i%h)*84];e.className="ic";e.dataset.app=app;e.style.left=p[0]+"px";e.style.top=p[1]+"px";e.innerHTML=svg(ic)+"<span>"+l+"</span>";$("#desk").appendChild(e)});
+  DI.forEach(([l,ic,app],i)=>{const e=document.createElement("div"),p=pos[app]||[8+Math.floor(i/h)*84,8+(i%h)*84];e.className="ic";e.dataset.app=app;e.hidden=app==="admin"&&(!me||me.role!=="admin");e.style.left=p[0]+"px";e.style.top=p[1]+"px";e.innerHTML=svg(ic)+"<span>"+l+"</span>";$("#desk").appendChild(e)});
   if(arrange)savePos()}
 let tap={id:"",t:0};
 $("#desk").addEventListener("pointerdown",e=>{const ic=e.target.closest(".ic");document.querySelectorAll(".ic.sel").forEach(x=>x.classList.remove("sel"));
@@ -300,11 +327,11 @@ $("#desk").addEventListener("contextmenu",e=>{if(e.target.closest(".win"))return
   m.style.display="block";m.style.left=Math.min(e.clientX,innerWidth-170)+"px";m.style.top=Math.min(e.clientY,innerHeight-160)+"px"});
 /* ---------- Online-Teil: Anmeldung, Sync, Chat, Umfragen, Rangliste ---------- */
 let me=null,chatSince=0,CH=[],S={online:[],board:[],polls:[],points:0},syncing=false,syncT=null,seeded=false;
-async function api(u,o={}){if(o.body){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(o.body)}
+async function api(u,o={}){if(o.body&&!(o.body instanceof FormData)){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(o.body)}
   let r;try{r=await fetch(u,o)}catch{throw new Error("Server nicht erreichbar. Bitte Verbindung prüfen.")}
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){if(r.status===401&&u!=="/api/login")needLogin("Sitzung abgelaufen. Bitte neu anmelden.");throw new Error(j.error||(r.status>=500?"Serverfehler ("+r.status+")":"Fehler "+r.status))}return j}
-function needLogin(m){clearInterval(syncT);me=null;$("#lg").hidden=false;$("#le").textContent=m||"";$("#ln").focus()}
+  if(!r.ok){if(r.status===401&&u!=="/api/login")needLogin("Sitzung abgelaufen. Bitte neu anmelden.");const e=new Error(j.error||(r.status>=500?"Serverfehler ("+r.status+")":"Fehler "+r.status));e.status=r.status;e.data=j;throw e}return j}
+function needLogin(m){clearInterval(syncT);me=null;icons();$("#lg").hidden=false;$("#le").textContent=m||"";$("#ln").focus()}
 function balloon(t){const b=document.createElement("div");b.className="bl rz";b.textContent=t;document.body.appendChild(b);setTimeout(()=>b.remove(),5000)}
 async function sync(){
   if(!me||syncing)return;syncing=true;
@@ -316,13 +343,18 @@ async function sync(){
     if(seeded&&others.length&&!open)balloon("Neue Nachricht von "+others[others.length-1].name);
     seeded=true;wins.forEach(x=>x.onsync&&x.onsync(s,fresh))}
   catch{}finally{syncing=false}}
-function startSession(u){me=u;$("#lg").hidden=true;CH=[];chatSince=0;seeded=false;clearInterval(syncT);sync();syncT=setInterval(sync,2000)}
+function startSession(u){me=u;$("#lg").hidden=true;icons();CH=[];chatSince=0;seeded=false;clearInterval(syncT);sync();syncT=setInterval(sync,2000)}
 async function doLogin(){const b=$("#lo");b.disabled=true;$("#le").textContent="";
-  try{await api("/api/login",{method:"POST",body:{name:$("#ln").value.trim(),pw:$("#lp").value,code:$("#lc").value.trim()}});$("#lp").value="";
+  try{await api("/api/login",{method:"POST",body:{name:$("#ln").value.trim(),pw:$("#lp").value}});$("#lp").value="";$("#lpc").value="";
     const c=await api("/api/me");if(!c.user)throw new Error("Die Sitzung wird nicht gespeichert. Bitte Cookies erlauben.");startSession(c.user)}
   catch(e){$("#le").textContent=e.message}finally{b.disabled=false}}
-$("#lo").onclick=doLogin;$("#lg").onkeydown=e=>{if(e.key==="Enter")doLogin()};$("#onl").onclick=()=>me&&launch("chat");
-async function logoff(){const r=await dialog("Log Off","Möchtest du dich abmelden?",["Yes","No"],"pc");if(r.btn==="Yes"){await api("/api/logout",{method:"POST"}).catch(()=>{});location.reload()}}
+async function doRegister(){const b=$("#register");b.disabled=true;$("#le").textContent="";
+  if($("#lp").value!==$("#lpc").value){$("#le").textContent="Die Passwörter stimmen nicht überein.";b.disabled=false;return}
+  try{const result=await api("/api/register",{method:"POST",body:{name:$("#ln").value.trim(),pw:$("#lp").value}});
+    $("#lp").value="";$("#lpc").value="";startSession(result.user)}
+  catch(e){$("#le").textContent=e.message}finally{b.disabled=false}}
+$("#lo").onclick=doLogin;$("#register").onclick=doRegister;$("#lg").onkeydown=e=>{if(e.key==="Enter")doLogin()};$("#onl").onclick=()=>me&&launch("people");
+async function logoff(){const r=await dialog("Log Off","Möchtest du dich abmelden?",["Yes","No"],"pc");if(r.btn==="Yes"){try{await api("/api/logout",{method:"POST"})}finally{location.reload()}}}
 async function award(kind,w){try{const r=await api("/api/award",{method:"POST",body:{kind}});w&&w.status(r.gain?"Gewonnen! +"+r.gain+" Punkte":"Gewonnen! (Tageslimit für Punkte erreicht)");sync()}catch{}}
 
 APPS.chat={t:"Azubi-Chat",ic:"chat",w:540,h:350,make(w){
@@ -330,9 +362,12 @@ APPS.chat={t:"Azubi-Chat",ic:"chat",w:540,h:350,make(w){
   const log=w.body.querySelector(".cl"),us=w.body.querySelector(".cu"),inp=w.body.querySelector("input");
   const line=m=>{const d=document.createElement("div");d.innerHTML=`<span class="mut">[${new Date(m.ts*1000).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}]</span> <b>${esc(m.name||"?")}</b>: ${esc(m.text)}`;return d};
   const add=ms=>{const st=log.scrollTop+log.clientHeight>=log.scrollHeight-30;ms.forEach(m=>log.appendChild(line(m)));if(st)log.scrollTop=log.scrollHeight};
-  const users=()=>{us.innerHTML="<b>Online ("+S.online.length+")</b>"+S.online.map(o=>"<div>● "+esc(o.name)+"</div>").join("")};
+  let onlineSnapshot="";
+  const users=()=>{const snapshot=JSON.stringify(S.online);if(snapshot===onlineSnapshot)return;onlineSnapshot=snapshot;
+    us.innerHTML="<b>Online ("+S.online.length+")</b>"+S.online.map(o=>`<div><button class="btn" data-peer="${o.id}" ${o.id===me.id?"disabled":""}>● ${esc(o.name)}</button></div>`).join("")};
   CH.forEach(m=>log.appendChild(line(m)));log.scrollTop=log.scrollHeight;users();
   w.onsync=(s,fresh)=>{add(fresh);users()};
+  us.onclick=e=>{const b=e.target.closest("[data-peer]");if(b)launch("people",{userId:+b.dataset.peer})};
   const send=async()=>{const t=inp.value.trim();if(!t)return;inp.value="";try{await api("/api/chat",{method:"POST",body:{text:t}});sync()}catch(e){w.status(e.message)}};
   w.body.querySelector(".btn").onclick=send;inp.onkeydown=e=>{if(e.key==="Enter")send()};inp.focus()}};
 APPS.polls={t:"Umfragen",ic:"poll",w:480,h:390,make(w){
@@ -347,6 +382,138 @@ APPS.polls={t:"Umfragen",ic:"poll",w:480,h:390,make(w){
 APPS.board={t:"Rangliste",ic:"cup",w:360,h:390,make(w){
   const draw=()=>{w.body.innerHTML='<div class="sk fl"><table class="bt"><tr><th>#</th><th>Name</th><th>Punkte</th></tr>'+S.board.map((b,i)=>`<tr${b.name===me.name?' class="me"':""}><td>${i+1}</td><td>${esc(b.name)}</td><td>${b.points}</td></tr>`).join("")+'</table></div><div class="dg">Punkte: Tagesbonus +5, Umfrage-Stimme +1, Minesweeper-Sieg +10 (max. 3 pro Tag).</div>';w.status("Du hast "+S.points+" Punkte")};
   w.onsync=draw;draw()}};
+APPS.people={t:"Online-Benutzer",ic:"net",w:500,h:360,make(w,o){
+  w.body.innerHTML='<div class="cr"><div class="sk cu"></div><div class="sk cl"><div class="share-pane"><div class="peer-detail"><i class="mut">Online-Benutzer werden geladen …</i></div><div class="shared-files"></div></div></div></div>';
+  const list=w.body.querySelector(".cu"),detail=w.body.querySelector(".peer-detail"),shared=w.body.querySelector(".shared-files");
+  let selected=o.userId||null,onlineSnapshot="",sharedSnapshot="",sharedFor=null;
+  const renderUsers=()=>{const snapshot=JSON.stringify(S.online);if(snapshot===onlineSnapshot)return;onlineSnapshot=snapshot;
+    list.innerHTML="<b>Online ("+S.online.length+")</b>"+(S.online.map(u=>`<button class="btn share-peer" data-peer="${u.id}" ${u.id===me.id?"disabled":""}>● ${esc(u.name)}${u.id===me.id?" (Du)":""}</button>`).join("")||'<div class="mut">Niemand online</div>')};
+  const renderShared=async()=>{
+    if(!selected){shared.innerHTML='<i class="mut">Wähle einen Online-Benutzer aus.</i>';return}
+    try{
+      const all=await api("/api/files");
+      if(!w.el.isConnected||!selected)return;
+      const items=all.filter(f=>(f.sender_id===me.id&&f.recipient_id===selected)||(f.recipient_id===me.id&&f.sender_id===selected));
+      const snapshot=JSON.stringify(items);if(sharedFor===selected&&sharedSnapshot===snapshot)return;sharedFor=selected;sharedSnapshot=snapshot;
+      shared.innerHTML="<b>Geteilte Dateien</b>"+(items.map(f=>`<div class="shared-file"><span title="${esc(f.original_name)}">${esc(f.original_name)}<br><small>${f.sender_id===me.id?"An "+esc(f.recipient_name):"Von "+esc(f.sender_name)} · ${Math.ceil(f.size/1024)} KB</small></span><a class="btn" href="/api/files/${f.id}/download">Download</a></div>`).join("")||'<div class="mut">Noch keine Dateien geteilt.</div>');
+    }catch(e){shared.textContent="Dateien konnten nicht geladen werden: "+e.message}
+  };
+  const renderPeer=()=>{
+    if(!selected){detail.innerHTML='<i class="mut">Wähle links eine Person aus, um Dateien zu teilen.</i>';renderShared();return}
+    const user=S.online.find(u=>u.id===selected),online=!!user;
+    detail.innerHTML=`<b>${esc(user?user.name:"Benutzer")}</b> <span class="peer-status">${online?"● Online":"○ Offline"}</span>
+      <form class="share-form"><input type="file" required ${online?"":"disabled"}><button class="btn" ${online?"":"disabled"}>Senden</button></form><div class="mut">Maximal 25 MB pro Datei.</div>`;
+    const form=detail.querySelector("form");
+    form.onsubmit=async e=>{e.preventDefault();const file=form.querySelector('input[type="file"]').files[0];if(!file)return;
+      if(file.size>25*1024*1024){w.status("Die Datei ist größer als 25 MB");return}
+      const data=new FormData();data.append("file",file);data.append("recipient",String(selected));
+      form.querySelector("button").disabled=true;
+      try{await api("/api/files",{method:"POST",body:data});w.status("Datei an "+(user?user.name:"Benutzer")+" gesendet");form.reset();await renderShared()}
+      catch(err){w.status("Senden fehlgeschlagen: "+err.message)}
+      finally{if(form.isConnected)form.querySelector("button").disabled=!S.online.some(u=>u.id===selected)}};
+    renderShared();
+  };
+  list.onclick=e=>{const b=e.target.closest("[data-peer]");if(!b)return;selected=+b.dataset.peer;sharedFor=null;sharedSnapshot="";renderUsers();renderPeer()};
+  renderUsers();
+  if(!selected)selected=(S.online.find(u=>u.id!==me.id)||{}).id||null;
+  renderPeer();
+  w.onsync=s=>{S=s;renderUsers();if(selected){const status=detail.querySelector(".peer-status");if(status)status.textContent=S.online.some(u=>u.id===selected)?"● Online":"○ Offline";
+      const input=detail.querySelector('input[type="file"]');if(input)input.disabled=!S.online.some(u=>u.id===selected);
+      const button=detail.querySelector("form button");if(button)button.disabled=!S.online.some(u=>u.id===selected);renderShared()}};
+  w.status("Wähle einen Online-Benutzer aus, um eine Datei zu senden")}};
+APPS.files=()=>({...APPS.people,t:"Dateifreigabe"});
+APPS.shared={t:"Gemeinsame Texte",ic:"np",w:430,h:340,make(w){
+  w.body.innerHTML='<div class="doc-toolbar"><button class="btn" data-new>Neuer gemeinsamer Text</button><button class="btn" data-refresh>Aktualisieren</button></div><div class="sk doc-list"><i class="mut">Texte werden geladen …</i></div>';
+  const list=w.body.querySelector(".doc-list");let listSnapshot=null;
+  const refresh=async()=>{try{const docs=await api("/api/documents");if(!w.el.isConnected)return;
+    const snapshot=JSON.stringify(docs);if(snapshot===listSnapshot)return;listSnapshot=snapshot;
+    list.innerHTML=docs.length?docs.map(d=>`<div class="rz doc-row"><span><b>${esc(d.title)}</b><br><small>Geändert von ${esc(d.updated_by||"?")} · ${new Date(d.updated*1000).toLocaleString("de-DE")}</small></span><button class="btn" data-doc="${d.id}">Öffnen</button></div>`).join(""):'<i class="mut">Noch keine gemeinsamen Texte. Erstelle den ersten.</i>';
+    w.status(docs.length+" gemeinsamer Text"+(docs.length===1?"":"e"));
+  }catch(e){list.textContent="Texte konnten nicht geladen werden: "+e.message}};
+  w.body.onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.hasAttribute("data-new")){const result=await dialog("Gemeinsamen Text erstellen",'Titel:<br><input maxlength="100" value="Gemeinsamer Text">',["Erstellen","Abbrechen"],"np");
+      if(result.btn!=="Erstellen"||!result.val.trim())return;
+      try{const response=await api("/api/documents",{method:"POST",body:{title:result.val,content:""}});await refresh();launch("collab",{id:response.document.id})}
+      catch(err){w.status("Erstellen fehlgeschlagen: "+err.message)}}
+    else if(b.hasAttribute("data-refresh"))refresh();
+    else if(b.dataset.doc)launch("collab",{id:+b.dataset.doc})};
+  w.refresh=refresh;w.onsync=refresh;refresh();
+  w.menu([{l:"File",s:[{l:"New Shared Text...",a:()=>w.body.querySelector("[data-new]").click()},{l:"Refresh",a:refresh},{sep:1},{l:"Close",a:w.close}]}])}};
+APPS.collab={t:"Gemeinsamer Text",ic:"np",w:600,h:420,make(w,o){
+  w.body.innerHTML='<div class="doc-toolbar"><button class="btn" data-save>Jetzt speichern</button><button class="btn doc-conflict" data-reload hidden>Neueste Version laden</button></div><textarea class="ta sk" spellcheck="false" disabled></textarea>';
+  const ta=w.body.querySelector("textarea"),saveButton=w.body.querySelector("[data-save]"),reloadButton=w.body.querySelector("[data-reload]");
+  let revision=0,dirty=false,saving=false,saveTimer=null,pollTimer=null;
+  const setStatus=t=>w.status(t);
+  const apply=d=>{revision=d.revision;ta.value=d.content;ta.disabled=false;dirty=false;reloadButton.hidden=true;w.title(d.title+" - Gemeinsamer Text");setStatus("Zuletzt geändert von "+d.updated_by)};
+  const load=async()=>{
+    if(dirty&&!confirm("Deine ungespeicherten Änderungen gehen beim Laden verloren. Fortfahren?"))return;
+    try{const response=await api("/api/documents/"+o.id);apply(response.document)}
+    catch(e){setStatus("Laden fehlgeschlagen: "+e.message)}};
+  const save=async()=>{
+    clearTimeout(saveTimer);if(!dirty||saving||!revision)return;
+    saving=true;saveButton.disabled=true;const submitted=ta.value;
+    try{
+      const response=await api("/api/documents/"+o.id,{method:"PATCH",body:{content:submitted,revision:revision}});
+      revision=response.document.revision;dirty=ta.value!==submitted;reloadButton.hidden=true;
+      setStatus(dirty?"Weitere Änderungen warten auf Speichern":"Gespeichert · "+response.document.updated_by);
+    }catch(e){
+      dirty=true;
+      if(e.status===409){reloadButton.hidden=false;setStatus("Versionskonflikt: Eine andere Person hat den Text geändert. Dein Text ist noch vorhanden.")}
+      else setStatus("Speichern fehlgeschlagen: "+e.message);
+    }finally{
+      saving=false;saveButton.disabled=false;
+      if(dirty&&ta.value!==submitted){saveTimer=setTimeout(save,500)}
+    }
+  };
+  ta.oninput=()=>{dirty=true;setStatus("Ungespeicherte Änderung …");clearTimeout(saveTimer);saveTimer=setTimeout(save,700)};
+  saveButton.onclick=save;reloadButton.onclick=load;
+  load();pollTimer=setInterval(async()=>{
+    if(!revision||saving)return;
+    try{const response=await api("/api/documents/"+o.id),d=response.document;
+      if(d.revision===revision)return;
+      if(dirty){reloadButton.hidden=false;setStatus("Neue Version von "+d.updated_by+" verfügbar. Dein Text bleibt erhalten.")}
+      else apply(d);
+    }catch(e){setStatus("Synchronisierung fehlgeschlagen: "+e.message)}
+  },1800);
+  w.onclose=()=>{clearTimeout(saveTimer);clearInterval(pollTimer)};
+  w.menu([{l:"File",s:[{l:"Save",a:save},{l:"Load Latest Version...",a:load},{sep:1},{l:"Close",a:w.close}]}])}};
+APPS.admin={t:"Admin Center",ic:"cp",w:760,h:500,make(w){
+  w.body.innerHTML='<div class="admin-shell"><div class="admin-stats"></div><div class="admin-toolbar"><input class="sk" data-search placeholder="Benutzer suchen …"><button class="btn" data-refresh>Aktualisieren</button></div><div class="admin-layout"><div class="sk admin-list"></div><div class="rz admin-editor"><span class="mut">Wähle einen Benutzer aus.</span></div></div></div>';
+  const statsBox=w.body.querySelector(".admin-stats"),list=w.body.querySelector(".admin-list"),editor=w.body.querySelector(".admin-editor"),search=w.body.querySelector("[data-search]");
+  let users=[],stats={},selected=null,snapshot="";
+  const renderList=()=>{const query=search.value.trim().toLocaleLowerCase("de-DE");
+    const filtered=users.filter(u=>u.name.toLocaleLowerCase("de-DE").includes(query));
+    list.innerHTML=filtered.length?filtered.map(u=>`<button class="btn admin-user${u.id===selected?" selected":""}" data-select="${u.id}"><b>${esc(u.name)}</b>${u.blocked?'<span class="admin-blocked"> · GESPERRT</span>':""}<small>${u.role==="admin"?"Administrator":"Benutzer"} · ${u.online?"Online":"Offline"} · ${u.points} Punkte</small></button>`).join(""):'<span class="mut">Keine passenden Benutzer.</span>'};
+  const renderEditor=()=>{const u=users.find(user=>user.id===selected);
+    if(!u){editor.innerHTML='<span class="mut">Wähle einen Benutzer aus.</span>';return}
+    editor.innerHTML=`<form class="admin-form"><b>Konto bearbeiten</b>
+      <label>Anmeldename<input name="name" maxlength="20" required value="${esc(u.name)}"></label>
+      <label>Rolle<select name="role"><option value="user"${u.role==="user"?" selected":""}>Benutzer</option><option value="admin"${u.role==="admin"?" selected":""}>Administrator</option></select></label>
+      <label class="admin-check"><input name="blocked" type="checkbox"${u.blocked?" checked":""}> Konto sperren</label>
+      <label>Neues Passwort<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Leer lassen = unverändert"></label>
+      <div class="mut">Passwort-, Rollen- und Sperränderungen beenden aktive Anmeldungen des Kontos.</div>
+      <div class="admin-actions"><button class="btn" type="submit">Änderungen speichern</button><button class="btn admin-danger" type="button" data-delete="${u.id}"${u.id===me.id?" disabled":""}>Konto löschen</button></div></form>`};
+  const draw=()=>{statsBox.innerHTML=`<div class="rz admin-stat"><b>${stats.total||0}</b>Konten</div><div class="rz admin-stat"><b>${stats.online||0}</b>Online</div><div class="rz admin-stat"><b>${stats.blocked||0}</b>Gesperrt</div><div class="rz admin-stat"><b>${stats.admins||0}</b>Admins</div>`;renderList();renderEditor()};
+  const refresh=async()=>{try{const result=await api("/api/admin/users");if(!w.el.isConnected)return;
+    const next=JSON.stringify([result.users,result.stats]);if(next===snapshot)return;snapshot=next;users=result.users;stats=result.stats;
+    if(!users.some(u=>u.id===selected))selected=null;draw();
+  }catch(e){w.status("Benutzer konnten nicht geladen werden: "+e.message)}};
+  search.oninput=renderList;
+  w.body.onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.hasAttribute("data-select")){selected=+b.dataset.select;renderList();renderEditor()}
+    else if(b.hasAttribute("data-refresh"))refresh();
+    else if(b.hasAttribute("data-delete")){const user=users.find(u=>u.id===+b.dataset.delete);if(!user||!confirm("Konto „"+user.name+"“ und zugehörige Freigaben wirklich löschen?"))return;
+      try{await api("/api/admin/users/"+user.id,{method:"DELETE"});selected=null;await refresh();w.status("Konto gelöscht")}
+      catch(err){w.status("Löschen fehlgeschlagen: "+err.message)}}};
+  w.body.onsubmit=async e=>{const form=e.target.closest(".admin-form");if(!form)return;e.preventDefault();
+    const values=new FormData(form),payload={name:values.get("name"),role:values.get("role"),blocked:values.has("blocked")};
+    if(values.get("password"))payload.password=values.get("password");
+    try{const result=await api("/api/admin/users/"+selected,{method:"PATCH",body:payload});
+      if(result.user.id===me.id){me.name=result.user.name;if(payload.password){needLogin("Passwort geändert. Bitte erneut anmelden.");return}}
+      await refresh();w.status("Benutzerdaten gespeichert")}
+    catch(err){w.status("Änderungen fehlgeschlagen: "+err.message)}};
+  w.onsync=refresh;refresh();
+  w.menu([{l:"Users",s:[{l:"Refresh",a:refresh},{sep:1},{l:"Close",a:w.close}]}])}};
 (async()=>{try{const j=await api("/api/me");j.user?startSession(j.user):needLogin("")}catch{needLogin("")}})();
 setBg(bg());icons();
 </script>
